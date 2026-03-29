@@ -1,0 +1,264 @@
+<!DOCTYPE html><html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Create Your Time Table</title><style>
+body{
+margin:0;
+font-family:'Comic Sans MS';
+height:100vh;
+transition:0.4s;
+}
+
+#loginPage{
+display:flex;
+flex-direction:column;
+align-items:center;
+justify-content:center;
+height:100vh;
+background:linear-gradient(45deg,#ff9a9e,#fad0c4,#a1c4fd,#c2ffd8);
+background-size:400% 400%;
+animation:bg 10s infinite alternate;
+}
+
+@keyframes bg{
+0%{background-position:left}
+100%{background-position:right}
+}
+
+input{
+padding:12px;
+margin:8px;
+border-radius:10px;
+border:none;
+width:260px;
+font-size:16px;
+}
+
+button{
+padding:12px 20px;
+border:none;
+border-radius:10px;
+background:#ff6f61;
+color:white;
+cursor:pointer;
+transition:0.3s;
+}
+
+button:hover{
+transform:scale(1.1);
+background:#ff3b2e;
+}
+
+#appPage{
+display:none;
+}
+
+header{
+text-align:center;
+padding:15px;
+font-size:2rem;
+color:white;
+}
+
+.today{
+margin:10px;
+padding:10px;
+background:rgba(255,255,255,0.3);
+border-radius:10px;
+text-align:center;
+}
+
+.timetable{
+display:grid;
+grid-template-columns:repeat(7,1fr);
+gap:10px;
+padding:10px;
+}
+
+.day{
+background:rgba(255,255,255,0.3);
+padding:10px;
+border-radius:15px;
+}
+
+.task{
+width:95%;
+margin:5px 0;
+padding:5px;
+border-radius:8px;
+border:none;
+}
+
+.logout{
+position:absolute;
+top:15px;
+right:20px;
+cursor:pointer;
+font-size:20px;
+}
+
+</style></head><body><div id="loginPage">
+<h1>Create Your Time Table ✨</h1>
+<input id="name" placeholder="Enter your name">
+<input id="email" placeholder="Enter your email">
+<button onclick="login()">Create</button>
+</div><div id="appPage">
+<div class="logout" onclick="logout()">🚪</div>
+<header id="greeting"></header><div class="today">
+<h3>📅 Today's Work</h3>
+<div id="todayWork">No Tasks</div>
+</div><div class="timetable" id="timetable"></div>
+</div><script>
+
+const BIN_ID = "69c96e43856a682189dcbe43";
+const API_KEY = "$2a$10$example"; // optional public key
+
+// Background move color
+
+document.addEventListener("mousemove",e=>{
+let x=e.clientX/window.innerWidth*255
+let y=e.clientY/window.innerHeight*255
+
+document.body.style.background=`rgb(${x},${y},200)`
+})
+
+// login
+function login(){
+let name=document.getElementById("name").value
+let email=document.getElementById("email").value
+
+if(!name || !email){
+alert("Enter details")
+return
+}
+
+localStorage.setItem("name",name)
+localStorage.setItem("email",email)
+
+start()
+}
+
+function logout(){
+localStorage.clear()
+location.reload()
+}
+
+function start(){
+
+document.getElementById("loginPage").style.display="none"
+document.getElementById("appPage").style.display="block"
+
+let name=localStorage.getItem("name")
+document.getElementById("greeting").textContent="Hi "+name+" 👋"
+
+createTable()
+loadCloud()
+}
+
+function createTable(){
+
+const days=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"]
+const today=new Date()
+
+for(let i=0;i<7;i++){
+let date=new Date()
+date.setDate(today.getDate()-today.getDay()+i)
+
+let div=document.createElement("div")
+div.className="day"
+
+div.innerHTML=`
+<h4>${days[i]} ${date.getDate()}</h4>
+<input class="task" data-day="${i}" placeholder="📚 Study">
+<input class="task" data-day="${i}" placeholder="🎨 Fun">
+<input class="task" data-day="${i}" placeholder="🎸 Instruments">
+<input class="task" data-day="${i}" placeholder="🎮 Games">
+<input class="task" data-day="${i}" placeholder="🏫 Classes">
+`
+
+document.getElementById("timetable").appendChild(div)
+}
+}
+
+// Save cloud
+
+document.addEventListener("input",saveCloud)
+
+async function saveCloud(){
+
+let email=localStorage.getItem("email")
+
+let data={}
+
+for(let i=0;i<7;i++){
+
+data[i]=[...document.querySelectorAll(`[data-day="${i}"]`)]
+.map(x=>x.value)
+
+}
+
+await fetch(`https://api.jsonbin.io/v3/b/${BIN_ID}`,{
+method:"PUT",
+headers:{
+"Content-Type":"application/json"
+},
+body:JSON.stringify({[email]:data})
+})
+
+showToday()
+
+}
+
+// load cloud
+
+async function loadCloud(){
+
+let email=localStorage.getItem("email")
+
+let res=await fetch(`https://api.jsonbin.io/v3/b/${BIN_ID}/latest`)
+let json=await res.json()
+
+if(json.record[email]){
+
+let saved=json.record[email]
+
+for(let i=0;i<7;i++){
+
+let inputs=document.querySelectorAll(`[data-day="${i}"]`)
+
+saved[i].forEach((v,j)=>{
+if(inputs[j]) inputs[j].value=v
+})
+
+}
+
+}
+
+showToday()
+
+}
+
+function showToday(){
+
+let today=new Date().getDay()
+
+let tasks=[...document.querySelectorAll(`[data-day="${today}"]`)]
+.map(x=>x.value).filter(x=>x)
+
+
+document.getElementById("todayWork").innerHTML=
+ tasks.length?tasks.join("<br>"):"No Tasks"
+
+}
+
+setInterval(()=>{
+showToday()
+},5000)
+
+if(localStorage.getItem("name")){
+start()
+}
+
+</script></body>
+</html>
